@@ -14,7 +14,9 @@ test("HTML tags are balanced", () => {
   for (const l of LESSONS) for (const s of [l.body, l.server || "", ...(l.lab || [])]) { const st = [];
     for (const [, c, t] of s.matchAll(/<(\/?)([a-z]\w*)[^>]*>/g)) { if (t === "br") continue; if (c) assert.equal(st.pop(), t, l.id); else st.push(t); } assert.equal(st.length, 0, l.id); }
 });
-test("no real server address is in the public files", () => {
-  const fs = require("node:fs"); for (const f of ["js/lessons.js", "js/data.js", "js/app.js", "index.html", "README.md"]) assert(!/129[.-]159/.test(fs.readFileSync(path.join(__dirname, "..", f), "utf8")), f);
+test("only example, private or link-local addresses are in the public files", () => {
+  const fs = require("node:fs"), ok = /^(0|10|127)\.|^172\.16\.|^192\.168\.|^169\.254\.|^203\.0\.113\./;
+  for (const f of ["js/lessons.js", "js/data.js", "js/app.js", "index.html", "README.md"])
+    for (const [ip] of fs.readFileSync(path.join(__dirname, "..", f), "utf8").matchAll(/\b\d{1,3}(?:[.-]\d{1,3}){3}\b/g)) assert(ok.test(ip.replaceAll("-", ".")), f + ": " + ip);
 });
 test("the offline version matches the files", () => execFileSync(process.execPath, [path.join(__dirname, "../tools/stamp.js"), "--check"]));
