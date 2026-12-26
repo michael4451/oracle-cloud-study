@@ -1,6 +1,6 @@
 /* Stores the whole app for offline use. VERSION is set by tools/stamp.js from the files' content.
    Other apps can share this origin on GitHub Pages, so only caches with our own prefix are touched. */
-const VERSION = "a6cf8ffc87b6";
+const VERSION = "6164f22b5239";
 const PREFIX = "oci-study-", CACHE = PREFIX + VERSION;
 const FILES = ["./", "index.html", "css/app.css", "js/lessons.js", "js/data.js", "js/app.js", "manifest.webmanifest",
   "icons/icon.svg", "icons/icon-180.png", "icons/icon-192.png", "icons/icon-512.png"];

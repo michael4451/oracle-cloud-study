@@ -64,7 +64,8 @@ function study() {
     const l = lessonById(id), d = store.done[id];
     return `<li><a href="#/lesson/${id}"><span class="tick" ${d ? 'role="img" aria-label="Done"' : 'aria-hidden="true"'}>${d ? "✓" : ""}</span><span><b style="color:var(--ink)">${l.title}</b>${l.why}</span><span>${l.mins} min</span></a></li>`;
   }).join("")}</ul></section>`).join("")}
-  <details><summary>Progress and offline use</summary>
+  <div class="row" style="margin-top:2.5rem"><button data-act="update">Check for updates</button><span id="upd" role="status"></span></div>
+  <details style="margin-top:1rem"><summary>Progress and offline use</summary>
   <p id="offline">Checking offline storage…</p>
   <p>Progress is kept on this device only. To move it, copy the code here and paste it on the other device. The code includes your server address.</p>
   <div class="row"><button data-act="export">Copy progress code</button></div>
@@ -213,7 +214,7 @@ function render(focus) {
   document.title = (main.querySelector("h1")?.textContent || "Study") + " · Oracle Cloud Study";
   if (page === "limits") calc();
   if (page === "find") search();
-  if (page === "") offlineState();
+  if (page === "") { offlineState(); updateState(); }
   if (focus) { scrollTo(0, 0); main.focus({ preventScroll: true }); }
 }
 async function copy(text, btn) {
@@ -235,6 +236,7 @@ const ACTS = {
     if (raw && !ip) { document.getElementById("ipmsg").textContent = "That isn't an IPv4 address or an sslip.io name. Example: " + SAMPLE_IP; return; }
     store.ip = ip; save(); render(); document.getElementById("ipmsg").textContent = ip ? `Saved. Commands now use ${ip}.` : "Address removed.";
   },
+  update: checkUpdate,
   send, quit: () => { run = null; render(true); }, again: () => render(true),
   newfault: () => { const old = fault; fault = shuffle(FAULTS.filter(f => f !== old))[0]; render(true); },
   due: () => begin(pool().due), mix: () => begin(CARDS),
@@ -273,5 +275,38 @@ async function offlineState() {
   const late = new Promise(r => setTimeout(r, 15000, null)), reg = await Promise.race([navigator.serviceWorker.ready, late]);
   say(reg ? "The whole app is stored on this device and works without internet." : "The app isn't stored yet. Keep it open with internet for a moment, then reload.");
 }
-if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+/* Updates: a new sw.js means a new version. It stores its files, takes over, and then this page must reload. */
+let newer = false;            // a new version took over after this page was loaded
+function updateSay(t) { const p = document.getElementById("upd"); if (p) p.textContent = t; }
+function updateState() {
+  if (newer) updateSay("A new version is ready. Press the button to open it.");
+  try { if (sessionStorage.getItem(KEY + "-updated")) { sessionStorage.removeItem(KEY + "-updated"); updateSay("Updated to the newest version."); } } catch { /* storage blocked */ }
+}
+function reloadNew() { try { sessionStorage.setItem(KEY + "-updated", "1"); } catch { /* storage blocked */ } location.reload(); }
+async function checkUpdate(btn) {
+  if (newer) return reloadNew();
+  if (!("serviceWorker" in navigator)) return location.reload();
+  btn.disabled = true; updateSay("Checking…");
+  try {
+    const reg = await navigator.serviceWorker.register("sw.js", { updateViaCache: "none" });
+    await reg.update();
+    const w = reg.installing || reg.waiting;
+    if (w) {
+      updateSay("Downloading the new version…");
+      await new Promise((ok, fail) => {
+        const look = () => { if (w.state === "activated") ok(); else if (w.state === "redundant") fail(new Error("install failed")); };
+        w.addEventListener("statechange", look); look(); setTimeout(fail, 60000, new Error("too slow"));
+      });
+      return reloadNew();
+    }
+    if (newer) return reloadNew();
+    updateSay("You have the newest version.");
+  } catch { updateSay(navigator.onLine ? "The update didn't finish. Try again in a few minutes." : "You're offline. Connect to the internet and try again."); }
+  btn.disabled = false;
+}
+if ("serviceWorker" in navigator) {
+  let had = !!navigator.serviceWorker.controller;      // the very first install isn't an update
+  navigator.serviceWorker.addEventListener("controllerchange", () => { if (had) { newer = true; updateState(); } had = true; });
+  navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).catch(() => {});
+}
 render(false);
